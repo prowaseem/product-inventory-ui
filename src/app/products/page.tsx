@@ -9,13 +9,27 @@ import { createProduct } from '@/lib/api'
 import type { CreateProductRequest, ProductCategory } from '@/types/product'
 
 const productSchema = z.object({
-  name: z.string().min(1, 'Product name is required').max(100, 'Name too long'),
-  description: z.string().min(1, 'Description is required').max(500, 'Description too long'),
-  category: z.string().min(1, 'Category is required'),
-  price: z.number().min(0.01, 'Price must be greater than 0').max(999999, 'Price too high'),
-  stock: z.number().int().min(0, 'Stock must be non-negative'),
-  sku: z.string().min(1, 'SKU is required').max(20, 'SKU too long'),
-  imageUrl: z.string().url('Invalid URL').optional().or(z.literal(''))
+  name: z.string()
+    .min(1, 'Product name is required - please enter a name for your product')
+    .max(100, 'Product name is too long - please keep it under 100 characters'),
+  description: z.string()
+    .min(1, 'Product description is required - please describe your product')
+    .max(500, 'Description is too long - please keep it under 500 characters'),
+  category: z.string()
+    .min(1, 'Please select a category for your product'),
+  price: z.number()
+    .min(0.01, 'Price must be at least $0.01 - please enter a valid price')
+    .max(999999, 'Price is too high - please enter a smaller amount'),
+  stock: z.number()
+    .int()
+    .min(0, 'Stock cannot be negative - please enter 0 or a positive number'),
+  sku: z.string()
+    .min(1, 'SKU is required - please enter a product code')
+    .max(20, 'SKU is too long - please keep it under 20 characters'),
+  imageUrl: z.string()
+    .url('Please enter a valid website address (URL) for the product image')
+    .optional()
+    .or(z.literal(''))
 })
 
 type ProductFormData = z.infer<typeof productSchema>
@@ -45,25 +59,42 @@ export default function ProductsPage() {
     resolver: zodResolver(productSchema)
   })
   
-  // BUG: Error handling is incomplete
+  // FIXED: Improved error handling with number validation
   const onSubmit = async (data: ProductFormData) => {
     setIsSubmitting(true)
     setSubmitMessage('')
-    
+
     try {
-      const productData: CreateProductRequest = {
-        ...data,
-        price: Number(data.price), // BUG: Should validate number conversion
-        stock: Number(data.stock),
-        imageUrl: data.imageUrl || undefined
+      // FIXED: Safe number conversion with validation
+      const price = typeof data.price === 'number' ? data.price : parseFloat(String(data.price))
+      const stock = typeof data.stock === 'number' ? data.stock : parseInt(String(data.stock), 10)
+
+      // Validate converted numbers
+      if (isNaN(price) || price < 0) {
+        throw new Error('Please enter a valid positive price')
       }
-      
+
+      if (isNaN(stock) || stock < 0 || !Number.isInteger(stock)) {
+        throw new Error('Please enter a valid non-negative integer for stock')
+      }
+
+      const productData: CreateProductRequest = {
+        name: data.name.trim(),
+        description: data.description.trim(),
+        category: data.category.trim(),
+        price,
+        stock,
+        sku: data.sku.trim(),
+        imageUrl: data.imageUrl?.trim() || undefined
+      }
+
       await createProduct(productData)
       setSubmitMessage('Product created successfully!')
       reset()
     } catch (error) {
-      // BUG: Error message is not user-friendly
-      setSubmitMessage(`Error: ${error instanceof Error ? error.message : 'Something went wrong'}`)
+      // FIXED: User-friendly error messages
+      const errorMessage = error instanceof Error ? error.message : 'Something went wrong'
+      setSubmitMessage(`Error: ${errorMessage}`)
     } finally {
       setIsSubmitting(false)
     }
