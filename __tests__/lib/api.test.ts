@@ -60,10 +60,10 @@ describe('API Functions', () => {
         category: 'Electronics',
         price: 99.99,
         stock: 10,
-        sku: 'TEST-123'
+        sku: 'UNIQUE-TEST-123'
       } as CreateProductRequest
 
-      await expect(createProduct(invalidProduct)).rejects.toThrow('Invalid product data')
+      await expect(createProduct(invalidProduct)).rejects.toThrow('Product name is required')
     })
 
     it('throws error for negative price', async () => {
@@ -73,10 +73,10 @@ describe('API Functions', () => {
         category: 'Electronics',
         price: -10, // Invalid: negative price
         stock: 10,
-        sku: 'TEST-123'
+        sku: 'UNIQUE-TEST-456'
       }
 
-      await expect(createProduct(invalidProduct)).rejects.toThrow('Price cannot be negative')
+      await expect(createProduct(invalidProduct)).rejects.toThrow('Price must be a non-negative number')
     })
   })
 })

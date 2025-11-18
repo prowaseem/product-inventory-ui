@@ -1,4 +1,4 @@
-interface LoadingSpinnerProps {
+export interface LoadingSpinnerProps {
   size?: 'sm' | 'md' | 'lg'
   color?: string
 }
@@ -11,7 +11,7 @@ export function LoadingSpinner({ size = 'md', color = 'text-primary-500' }: Load
   }
 
   return (
-    <div className="flex items-center justify-center p-4">
+    <div className="flex items-center justify-center p-4" data-testid="loading-spinner">
       <div
         className={`${sizeClasses[size]} ${color} animate-spin`}
         role="status"

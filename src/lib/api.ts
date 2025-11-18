@@ -5,37 +5,52 @@ import { mockProducts } from '@/data/mockProducts'
 // Simulate API delay
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
+// Generate a proper unique ID using crypto API
+const generateId = (): string => {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+    return crypto.randomUUID()
+  }
+  // Fallback for older environments
+  return Date.now().toString(36) + Math.random().toString(36).substring(2, 9)
+}
+
 // BUG: This function has memory leaks and inefficient data handling
 export async function getProducts(filters?: FilterOptions): Promise<Product[]> {
   await delay(800) // Simulate slow API
-  
+
   let products = [...mockProducts]
-  
+
   if (filters) {
-    // PERFORMANCE ISSUE: Multiple array iterations instead of single pass
-    if (filters.category) {
-      products = products.filter(p => p.category === filters.category)
-    }
-    
-    // BUG: Price filtering logic is incorrect
-    if (filters.minPrice) {
-      products = products.filter(p => p.price >= filters.minPrice!) // Non-null assertion is dangerous
-    }
-    
-    if (filters.maxPrice) {
-      products = products.filter(p => p.price <= filters.maxPrice!)
-    }
-    
-    // BUG: Stock filtering logic is backwards
-    if (filters.inStock !== undefined) {
-      if (filters.inStock) {
-        products = products.filter(p => p.stock <= 0) // Should be > 0
-      } else {
-        products = products.filter(p => p.stock > 0) // Should be <= 0
+    // FIXED: Single-pass filtering for better performance
+    products = products.filter(product => {
+      // Category filter
+      if (filters.category && product.category !== filters.category) {
+        return false
       }
-    }
+
+      // Price filters - fixed with proper null checks
+      if (typeof filters.minPrice === 'number' && product.price < filters.minPrice) {
+        return false
+      }
+
+      if (typeof filters.maxPrice === 'number' && product.price > filters.maxPrice) {
+        return false
+      }
+
+      // FIXED: Stock filtering logic corrected
+      if (filters.inStock !== undefined) {
+        if (filters.inStock && product.stock <= 0) {
+          return false
+        }
+        if (!filters.inStock && product.stock > 0) {
+          return false
+        }
+      }
+
+      return true
+    })
   }
-  
+
   return products
 }
 
@@ -49,27 +64,64 @@ export async function getProduct(id: string): Promise<Product | null> {
 // BUG: This function doesn't properly validate input data
 export async function createProduct(data: CreateProductRequest): Promise<ApiResponse<Product>> {
   await delay(500)
-  
-  // Missing validation for required fields
-  if (!data.name || !data.category) {
-    throw new Error('Invalid product data')
+
+  // FIXED: Comprehensive validation for all required fields
+  const errors: string[] = []
+
+  if (!data.name || data.name.trim().length === 0) {
+    errors.push('Product name is required')
   }
-  
-  // BUG: Price validation is incorrect
-  if (data.price < 0) { // Should also check for reasonable upper bounds
-    throw new Error('Price cannot be negative')
+
+  if (!data.description || data.description.trim().length === 0) {
+    errors.push('Product description is required')
   }
-  
+
+  if (!data.category || data.category.trim().length === 0) {
+    errors.push('Product category is required')
+  }
+
+  if (!data.sku || data.sku.trim().length === 0) {
+    errors.push('Product SKU is required')
+  }
+
+  // FIXED: Price validation with bounds
+  if (typeof data.price !== 'number' || data.price < 0) {
+    errors.push('Price must be a non-negative number')
+  } else if (data.price > 999999) {
+    errors.push('Price cannot exceed $999,999')
+  }
+
+  // Stock validation
+  if (typeof data.stock !== 'number' || data.stock < 0 || !Number.isInteger(data.stock)) {
+    errors.push('Stock must be a non-negative integer')
+  }
+
+  // Check for duplicate SKU
+  const existingSku = mockProducts.find(p => p.sku === data.sku)
+  if (existingSku) {
+    errors.push('Product SKU must be unique')
+  }
+
+  if (errors.length > 0) {
+    throw new Error(`Validation failed: ${errors.join(', ')}`)
+  }
+
   const newProduct: Product = {
-    id: Math.random().toString(36).substr(2, 9), // BUG: Using Math.random for ID generation
-    ...data,
+    id: generateId(), // FIXED: Using proper ID generation
+    name: data.name.trim(),
+    description: data.description.trim(),
+    category: data.category.trim(),
+    price: data.price,
+    stock: data.stock,
+    sku: data.sku.trim(),
+    imageUrl: data.imageUrl?.trim() || undefined,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   }
-  
+
   // In a real app, this would persist to a database
   mockProducts.push(newProduct)
-  
+
   return {
     success: true,
     data: newProduct,

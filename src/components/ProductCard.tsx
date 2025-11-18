@@ -1,7 +1,9 @@
 'use client'
 
+import { useState } from 'react'
 import Image from 'next/image'
 import { Button } from '@/components/ui/Button'
+import { ProductDetailsModal } from './ProductDetailsModal'
 import type { Product } from '@/types/product'
 
 interface ProductCardProps {
@@ -10,11 +12,18 @@ interface ProductCardProps {
 
 // BUG: This component has several accessibility and performance issues
 export function ProductCard({ product }: ProductCardProps) {
+  const [isModalOpen, setIsModalOpen] = useState(false)
   const isOutOfStock = product.stock <= 0
   
-  // BUG: Price formatting is incorrect - doesn't handle edge cases
+  // FIXED: Better price formatting with error handling
   const formatPrice = (price: number) => {
-    return `$${price.toFixed(2)}`
+    if (typeof price !== 'number' || isNaN(price)) {
+      return '$0.00'
+    }
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD'
+    }).format(price)
   }
   
   // BUG: Stock status logic has issues
@@ -30,21 +39,24 @@ export function ProductCard({ product }: ProductCardProps) {
     return 'text-success-600'
   }
   
-  // PERFORMANCE ISSUE: This calculation runs on every render
-  const discountedPrice = Math.random() > 0.7 ? product.price * 0.9 : null
+  // PERFORMANCE FIX: Remove random calculation that runs on every render
+  const discountedPrice = null // If needed, make this a prop from parent component
   
   return (
-    <div className="bg-white rounded-lg shadow-md overflow-hidden border border-gray-200 hover:shadow-lg transition-shadow">
+    <>
+      <div className="bg-white rounded-lg shadow-md overflow-hidden border border-gray-200 hover:shadow-lg transition-shadow">
       {/* BUG: Image component is not optimized properly */}
       <div className="relative h-48 bg-gray-100">
         {product.imageUrl ? (
           <Image
             src={product.imageUrl}
-            alt={product.name} // BUG: Alt text should be more descriptive
+            alt={`${product.name} - ${product.category} product`}
             fill
             className="object-cover"
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-            priority={false} // BUG: Should be dynamic based on visibility
+            priority={false}
+            placeholder="blur"
+            blurDataURL="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAv/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCdABmX/9k="
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center">
@@ -63,8 +75,12 @@ export function ProductCard({ product }: ProductCardProps) {
           <h3 className="text-lg font-semibold text-gray-900 truncate">
             {product.name}
           </h3>
-          {/* BUG: Stock badge is not screen reader friendly */}
-          <span className={`text-xs px-2 py-1 rounded ${getStockColor()}`}>
+          {/* FIXED: Screen reader friendly stock status */}
+          <span
+            className={`text-xs px-2 py-1 rounded ${getStockColor()}`}
+            role="status"
+            aria-label={`Stock status: ${getStockStatus()}`}
+          >
             {getStockStatus()}
           </span>
         </div>
@@ -114,24 +130,31 @@ export function ProductCard({ product }: ProductCardProps) {
             disabled={isOutOfStock}
             onClick={() => {
               // BUG: No error handling for this action
-              console.log('Add to cart:', product.id)
+              console.log('Add to cart:', product.id) // TODO: actual cart implementation
             }}
           >
             {isOutOfStock ? 'Out of Stock' : 'Add to Cart'}
           </Button>
-          <Button 
-            size="sm" 
+          <Button
+            size="sm"
             variant="outline"
             onClick={() => {
-              // TODO: Implement product details view
-              console.log('View details:', product.id)
+              setIsModalOpen(true)
             }}
-            // BUG: Missing accessibility attributes
+            aria-label={`View details for ${product.name}`}
           >
             Details
           </Button>
         </div>
       </div>
-    </div>
+      </div>
+
+      {/* Product Details Modal */}
+      <ProductDetailsModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        product={product}
+      />
+    </>
   )
 }
